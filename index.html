@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RequestLab — API Testing & Debugging Client</title>
+<meta name="description" content="RequestLab is a free, in-browser API testing and debugging client. Send REST requests, manage environments and collections, inspect responses, and test WebSockets — no install, no sign-up.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">&#9889;</span>
+    <span class="brand-name">Request<span class="brand-accent">Lab</span></span>
+    <span class="brand-tag">API Workbench</span>
+  </div>
+  <div class="topbar-actions">
+    <label class="env-label" for="envSelect">Environment</label>
+    <select id="envSelect" class="env-select" aria-label="Active environment"></select>
+    <button id="manageEnvsBtn" class="btn btn-ghost" type="button">Manage</button>
+    <button id="saveRequestBtn" class="btn btn-primary" type="button">Save request</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="sidebar-tabs" role="tablist">
+      <button id="tabCollections" class="sidebar-tab active" type="button" role="tab" aria-selected="true">Collections</button>
+      <button id="tabHistory" class="sidebar-tab" type="button" role="tab" aria-selected="false">History</button>
+    </div>
+    <div id="collectionsPane" class="sidebar-pane">
+      <div class="sidebar-toolbar">
+        <button id="newCollectionBtn" class="btn btn-ghost btn-sm" type="button">+ Collection</button>
+        <button id="loadDemoBtn" class="btn btn-ghost btn-sm" type="button">Load demo</button>
+      </div>
+      <div id="collectionsList" class="collections-list"></div>
+      <p id="collectionsEmpty" class="empty-note">No collections yet.<br>Save a request or load the demo collection.</p>
+    </div>
+    <div id="historyPane" class="sidebar-pane hidden">
+      <div class="sidebar-toolbar">
+        <button id="clearHistoryBtn" class="btn btn-ghost btn-sm" type="button">Clear history</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+      <p id="historyEmpty" class="empty-note">No requests yet.<br>Send your first request to see it here.</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="mode-tabs" role="tablist">
+      <button id="modeHttp" class="mode-tab active" type="button" role="tab" aria-selected="true">HTTP Request</button>
+      <button id="modeWs" class="mode-tab" type="button" role="tab" aria-selected="false">WebSocket Tester</button>
+    </div>
+
+    <section id="httpPane" class="pane">
+      <div class="request-bar">
+        <select id="methodSelect" class="method-select" aria-label="HTTP method">
+          <option>GET</option>
+          <option>POST</option>
+          <option>PUT</option>
+          <option>PATCH</option>
+          <option>DELETE</option>
+          <option>HEAD</option>
+          <option>OPTIONS</option>
+        </select>
+        <input id="urlInput" class="url-input" type="text" placeholder="https://api.example.com/users?page=1 — {{variables}} work here" spellcheck="false" autocomplete="off">
+        <button id="sendBtn" class="btn btn-send" type="button">Send</button>
+      </div>
+
+      <div class="request-tabs" role="tablist">
+        <button class="request-tab active" type="button" data-rtab="params" role="tab">Params</button>
+        <button class="request-tab" type="button" data-rtab="headers" role="tab">Headers</button>
+        <button class="request-tab" type="button" data-rtab="body" role="tab">Body</button>
+        <button class="request-tab" type="button" data-rtab="auth" role="tab">Auth</button>
+      </div>
+
+      <div id="rtab-params" class="rtab-panel">
+        <p class="hint">Query parameters are appended to the URL when sending. Unchecked rows are ignored.</p>
+        <table class="kv-table">
+          <thead><tr><th></th><th>Key</th><th>Value</th><th></th></tr></thead>
+          <tbody id="paramsBody"></tbody>
+        </table>
+        <button id="addParamBtn" class="btn btn-ghost btn-sm" type="button">+ Add param</button>
+      </div>
+
+      <div id="rtab-headers" class="rtab-panel hidden">
+        <p class="hint">Headers are sent with the request. Unchecked rows are ignored.</p>
+        <table class="kv-table">
+          <thead><tr><th></th><th>Key</th><th>Value</th><th></th></tr></thead>
+          <tbody id="headersBody"></tbody>
+        </table>
+        <button id="addHeaderBtn" class="btn btn-ghost btn-sm" type="button">+ Add header</button>
+      </div>
+
+      <div id="rtab-body" class="rtab-panel hidden">
+        <div class="body-type-row">
+          <label><input type="radio" name="bodyType" value="none" checked> No body</label>
+          <label><input type="radio" name="bodyType" value="json"> JSON</label>
+          <label><input type="radio" name="bodyType" value="raw"> Raw text</label>
+          <label><input type="radio" name="bodyType" value="form"> Form (x-www-form-urlencoded)</label>
+          <button id="formatJsonBtn" class="btn btn-ghost btn-sm" type="button">Format JSON</button>
+        </div>
+        <textarea id="bodyInput" class="body-input" placeholder='{"key": "value"}' spellcheck="false"></textarea>
+        <p id="bodyError" class="field-error hidden"></p>
+      </div>
+
+      <div id="rtab-auth" class="rtab-panel hidden">
+        <label class="field-label" for="authType">Auth type</label>
+        <select id="authType" class="select">
+          <option value="none">No auth</option>
+          <option value="bearer">Bearer token</option>
+          <option value="basic">Basic auth</option>
+          <option value="apikey">API key</option>
+        </select>
+        <div id="authBearer" class="auth-fields hidden">
+          <label class="field-label" for="bearerToken">Token</label>
+          <input id="bearerToken" class="text-input" type="text" placeholder="paste token — sent as Authorization: Bearer …" spellcheck="false">
+        </div>
+        <div id="authBasic" class="auth-fields hidden">
+          <label class="field-label" for="basicUser">Username</label>
+          <input id="basicUser" class="text-input" type="text" autocomplete="off">
+          <label class="field-label" for="basicPass">Password</label>
+          <input id="basicPass" class="text-input" type="password" autocomplete="off">
+        </div>
+        <div id="authApikey" class="auth-fields hidden">
+          <label class="field-label" for="apikeyName">Key name</label>
+          <input id="apikeyName" class="text-input" type="text" placeholder="e.g. X-API-Key" spellcheck="false">
+          <label class="field-label" for="apikeyValue">Key value</label>
+          <input id="apikeyValue" class="text-input" type="text" spellcheck="false">
+          <label class="field-label" for="apikeyIn">Send in</label>
+          <select id="apikeyIn" class="select">
+            <option value="header">Header</option>
+            <option value="query">Query param</option>
+          </select>
+        </div>
+        <p class="hint">Auth is applied when sending and never leaves your browser except as part of the request itself.</p>
+      </div>
+
+      <div class="response">
+        <div class="response-head">
+          <h2>Response</h2>
+          <div id="responseMeta" class="response-meta"></div>
+        </div>
+        <div id="responseEmpty" class="response-empty">
+          <p>No response yet. Build a request above and press <strong>Send</strong> — or run one from the demo collection.</p>
+        </div>
+        <div id="responseLoading" class="response-loading hidden">
+          <span class="spinner"></span> Sending request&hellip;
+        </div>
+        <div id="responseError" class="response-error hidden"></div>
+        <div id="responseContent" class="hidden">
+          <div class="response-tabs" role="tablist">
+            <button class="response-tab active" type="button" data-restab="body" role="tab">Body</button>
+            <button class="response-tab" type="button" data-restab="headers" role="tab">Headers</button>
+          </div>
+          <div id="restab-body" class="restab-panel">
+            <div class="response-actions">
+              <button id="prettyBtn" class="btn btn-ghost btn-sm" type="button">Pretty</button>
+              <button id="rawBtn" class="btn btn-ghost btn-sm" type="button">Raw</button>
+              <button id="copyRespBtn" class="btn btn-ghost btn-sm" type="button">Copy</button>
+              <button id="downloadRespBtn" class="btn btn-ghost btn-sm" type="button">Download</button>
+            </div>
+            <pre id="responseBody" class="response-body"></pre>
+          </div>
+          <div id="restab-headers" class="restab-panel hidden">
+            <table class="kv-table readonly">
+              <thead><tr><th>Name</th><th>Value</th></tr></thead>
+              <tbody id="responseHeadersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="wsPane" class="pane hidden">
+      <div class="ws-row">
+        <input id="wsUrlInput" class="url-input" type="text" placeholder="wss://echo.websocket.org — or ws://localhost:8080" spellcheck="false" autocomplete="off">
+        <button id="wsConnectBtn" class="btn btn-send" type="button">Connect</button>
+        <button id="wsDisconnectBtn" class="btn btn-ghost" type="button" disabled>Disconnect</button>
+        <span id="wsStatus" class="ws-status disconnected">Disconnected</span>
+      </div>
+      <p class="hint">Try the public echo server <code>wss://echo.websocket.events</code> — anything you send comes straight back.</p>
+      <div class="ws-row">
+        <input id="wsMsgInput" class="url-input" type="text" placeholder="Message to send…" spellcheck="false" autocomplete="off">
+        <button id="wsSendBtn" class="btn btn-primary" type="button" disabled>Send message</button>
+        <button id="wsClearBtn" class="btn btn-ghost" type="button">Clear log</button>
+      </div>
+      <div id="wsLog" class="ws-log"></div>
+      <p id="wsEmpty" class="empty-note">No messages yet. Connect, then send a message to see it echoed back.</p>
+    </section>
+  </main>
+</div>
+
+<div id="envModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="envModalTitle">
+  <div class="modal-card">
+    <h2 id="envModalTitle">Environments</h2>
+    <p class="hint">Variables like <code>{{baseUrl}}</code> are replaced in the URL, headers and body before sending.</p>
+    <div id="envList" class="env-list"></div>
+    <div class="modal-actions">
+      <button id="addEnvBtn" class="btn btn-ghost" type="button">+ New environment</button>
+      <button id="closeEnvBtn" class="btn btn-primary" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="saveModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">
+  <div class="modal-card">
+    <h2 id="saveModalTitle">Save request</h2>
+    <label class="field-label" for="saveName">Request name</label>
+    <input id="saveName" class="text-input" type="text" placeholder="e.g. List users" spellcheck="false">
+    <label class="field-label" for="saveCollection">Collection</label>
+    <select id="saveCollection" class="select"></select>
+    <div class="modal-actions">
+      <button id="cancelSaveBtn" class="btn btn-ghost" type="button">Cancel</button>
+      <button id="confirmSaveBtn" class="btn btn-primary" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+
+<footer class="footer">
+  <span>RequestLab v1.0.0 — everything runs in your browser. Requests go directly from your browser to the API; nothing passes through a server. Some APIs refuse browser requests (CORS) — the demo collection uses APIs that allow them.</span>
+</footer>
+
+<script src="js/demo-data.js"></script>
+<script src="js/collections.js"></script>
+<script src="js/websocket.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
